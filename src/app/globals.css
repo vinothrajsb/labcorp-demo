@@ -1,26 +1,79 @@
 @import "tailwindcss";
+@import "@fontsource-variable/public-sans";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Test Code Master - visual tokens
+   Quiet, clinical surfaces. The one expressive element is the specimen tube:
+   cap colour = specimen type (lab tube-cap convention), fill = match score. */
+@theme {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f6f7f9;
+  --color-panel: #ffffff;
+  --color-ink: #16222d;
+  --color-ink-2: #3d4c59;
+  --color-muted: #66737f;
+  --color-line: #dde2e7;
+  --color-line-2: #eceff2;
+  --color-teal: #0f6e6e;
+  --color-teal-soft: #e3f1f0;
+
+  --color-reuse: #1f7a4d;
+  --color-reuse-soft: #e6f4ec;
+  --color-warn: #a86a12;
+  --color-warn-soft: #fbf1e1;
+  --color-create: #3346b8;
+  --color-create-soft: #e9ecfb;
+  --color-block: #b42318;
+  --color-block-soft: #fdecea;
+
+  /* tube caps */
+  --color-cap-serpl: #c08a1e;
+  --color-cap-bld: #8b6fc6;
+  --color-cap-ppp: #5aa9d6;
+  --color-cap-ur: #e2c044;
+  --color-cap-csf: #9db8c4;
+  --color-cap-resp: #d06a4e;
+  --color-cap-none: #9aa3ab;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.code {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes tube-fill {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.tube-fill {
+  transform-origin: bottom;
+  animation: tube-fill 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
