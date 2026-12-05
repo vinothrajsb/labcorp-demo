@@ -9,7 +9,7 @@ export const pool =
   globalForPg.__tcmPool ??
   new Pool({
     connectionString:
-      process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/tcm",
+      process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "postgres://postgres:postgres@localhost:5432/tcm",
     max: 5,
     ssl: process.env.DATABASE_URL?.includes("sslmode=require")
       ? { rejectUnauthorized: false }

@@ -140,6 +140,11 @@ Recommendations: `REUSE`, `DUPLICATE_WARNING` (when the user asked to *create* s
 
 Then open **Browse catalog → Renal Function Panel (legacy)**. Validation shows a BLOCKER because a component is retired. Also look at **Calcium, Ionized**, which has a conflicting LOINC mapping.
 
-## Deploy (optional, ~10 min)
+## Deploy to Vercel + Neon (~10 min, no terminal)
 
-Push to GitHub, import the repo in Vercel, and set `DATABASE_URL` (Neon) and the optional OpenAI variables. Run `npm run db:setup` once against the Neon URL from your machine.
+`npm run build` first runs `scripts/ensure-db.ts`. If the database is empty, it creates the schema and loads the synthetic catalog. It never wipes existing data.
+
+1. Go to vercel.com/new and import `Honeycomb-Technologies-Ltd/labcorp-mvp`. Grant the Vercel GitHub app access to the repo if asked. Click **Deploy**. The first build has no database yet, so pages will error; that's expected.
+2. In the project, open **Storage**, create a **Neon** Postgres database and connect it to the project. This adds `DATABASE_URL`.
+3. Open **Deployments**, then **Redeploy**. This build loads the catalog. Open the `.vercel.app` URL.
+4. Optional: add `OPENAI_API_KEY` / `LLM_MODEL` under **Settings → Environment Variables** and redeploy.
