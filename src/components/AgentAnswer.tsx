@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { AgentResponse, Candidate, Reason } from "@/lib/search/types";
 import { SpecimenTube } from "./SpecimenTube";
@@ -70,6 +71,35 @@ function CandidateRow({ c, primary }: { c: Candidate; primary: boolean }) {
   );
 }
 
+function StartDraft({ requestId, duplicate }: { requestId: string; duplicate: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(!duplicate);
+  const [why, setWhy] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function go() {
+    setBusy(true); setErr(null);
+    const res = await fetch("/api/drafts", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ fromRequestId: requestId, duplicateOverride: duplicate, justification: duplicate ? why : null }) });
+    const j = await res.json();
+    setBusy(false);
+    if (!res.ok) setErr(j.error); else router.push(`/drafts/${j.versionId}`);
+  }
+  if (!open) return <button onClick={() => setOpen(true)} className="mt-3 text-[13px] text-ink-2 underline underline-offset-2 hover:text-ink">Create a new code anyway</button>;
+  return (
+    <div className="mt-3">
+      {duplicate && (
+        <label className="block max-w-[60ch] text-[13px] text-ink-2">Why is a new code needed when {""}a matching code exists? This is recorded in the audit trail (A-22).
+          <textarea value={why} onChange={(e) => setWhy(e.target.value)} rows={2} className="mt-1 w-full rounded-md border border-line bg-panel px-2.5 py-1.5 text-[14px]" /></label>
+      )}
+      <button onClick={go} disabled={busy || (duplicate && !why.trim())} className="mt-2 rounded-md bg-create px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-40">
+        {busy ? "Creating draft" : duplicate ? "Create draft with justification" : "Start a draft from this request"}
+      </button>
+      {err && <div className="mt-2 text-[13px] text-block">{err}</div>}
+    </div>
+  );
+}
+
 export function AgentAnswer({ r }: { r: AgentResponse }) {
   const a = ACTION_STYLE[r.recommendation.action];
   const [summary, setSummary] = useState(r.summary);
@@ -101,6 +131,7 @@ export function AgentAnswer({ r }: { r: AgentResponse }) {
             Open {r.recommendation.primaryCode}
           </Link>
         )}
+        {r.recommendation.action === "DUPLICATE_WARNING" && <StartDraft requestId={r.requestId} duplicate />}
         {r.recommendation.options && (
           <div className="mt-3 flex flex-wrap gap-2">
             {r.recommendation.options.map((o) => (
@@ -151,6 +182,7 @@ export function AgentAnswer({ r }: { r: AgentResponse }) {
           <ol className="mt-2 list-decimal pl-5 text-[13px] text-ink-2">
             {r.proposal.nextSteps.map((s) => <li key={s}>{s}</li>)}
           </ol>
+          <StartDraft requestId={r.requestId} duplicate={false} />
         </div>
       )}
 

@@ -13,7 +13,8 @@
     "db:setup": "npm run db:reset && npm run db:seed",
     "eval": "tsx scripts/eval.ts",
     "test": "vitest run",
-    "db:embed": "tsx scripts/embed.ts"
+    "db:embed": "tsx scripts/embed.ts",
+    "test:lifecycle": "tsx scripts/lifecycle-test.ts"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "^5.3.0",

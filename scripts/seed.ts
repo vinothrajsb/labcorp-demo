@@ -48,6 +48,7 @@ async function main() {
 
   try {
     await c.query("BEGIN");
+    await c.query("SET LOCAL tcm.seeding = 'on'"); // allow loading historical (published) versions
 
     // ---------- pass 1: codes, versions and version-scoped children ----------
     for (const def of CATALOG) {

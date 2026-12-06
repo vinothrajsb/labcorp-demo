@@ -6,6 +6,8 @@ import { validateVersion, type CheckStatus } from "@/lib/validation";
 import { SpecimenTube } from "@/components/SpecimenTube";
 import { StatusPill } from "@/components/StatusPill";
 import { systemKey } from "@/lib/normalize";
+import { CodeActions } from "@/components/CodeActions";
+import { currentUser } from "@/lib/users";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const CHECK: Record<CheckStatus, { color: string; sym: string; label: string }> = {
@@ -40,6 +42,9 @@ export default async function CodePage({ params, searchParams }: { params: Promi
   if (!d) notFound();
   const { tc, current: v, semantic: s } = d;
   const val = await validateVersion(v.test_code_version_id);
+  const user = await currentUser();
+  const open = d.versions.find((x: any) => ["DRAFT", "CHANGES_REQUESTED", "IN_SME_REVIEW", "IN_QA_REVIEW"].includes(x.lifecycle_status));
+  const hasPublished = d.versions.some((x: any) => x.lifecycle_status === "PUBLISHED");
   const sys = s?.system_code ? systemKey(s.system_code) : null;
   const rd: any = d.results[0];
   const groups = [...new Set(val.checks.map((c) => c.group))];
@@ -61,16 +66,19 @@ export default async function CodePage({ params, searchParams }: { params: Promi
         </div>
       </header>
 
+      <CodeActions code={tc.canonical_code} role={user.role} published={hasPublished}
+        openDraft={open ? { versionId: open.test_code_version_id, version: open.version_number, status: open.lifecycle_status } : null} />
+
       {tc.replaced_by_code && (
         <div className="mt-5 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-[14px]">
           Not for new use. Use <Link href={`/codes/${tc.replaced_by_code}`} className="code text-teal hover:underline">{tc.replaced_by_code}</Link> ({tc.replaced_by_name}) instead.
         </div>
       )}
-      {d.versions.length > 1 && (
+      {d.versions.filter((x: any) => x.lifecycle_status !== "WITHDRAWN").length > 1 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
           <span className="text-muted">Version</span>
-          {d.versions.map((x: any) => (
-            <Link key={x.version_number} href={`/codes/${tc.canonical_code}?version=${x.version_number}`}
+          {d.versions.filter((x: any) => x.lifecycle_status !== "WITHDRAWN").map((x: any) => (
+            <Link key={x.version_number} href={["DRAFT", "CHANGES_REQUESTED", "IN_SME_REVIEW", "IN_QA_REVIEW"].includes(x.lifecycle_status) ? `/drafts/${x.test_code_version_id}` : `/codes/${tc.canonical_code}?version=${x.version_number}`}
               className={`rounded-md border px-2.5 py-1 ${x.version_number === v.version_number ? "border-ink bg-ink text-white" : "border-line bg-panel hover:border-teal"}`}>
               v{x.version_number} <span className="opacity-70">{x.lifecycle_status.toLowerCase()}</span>
             </Link>

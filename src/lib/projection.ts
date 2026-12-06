@@ -8,6 +8,7 @@ const HEAD_VERSION_SQL = `
   -- head version per test code: latest PUBLISHED, else latest by created order
   SELECT DISTINCT ON (v.test_code_id) v.test_code_version_id
   FROM test_code_version v
+  WHERE v.lifecycle_status <> 'WITHDRAWN'
   ORDER BY v.test_code_id,
            (v.lifecycle_status = 'PUBLISHED') DESC,
            string_to_array(v.version_number, '.')::int[] DESC
@@ -35,6 +36,7 @@ export async function rebuildSearchProjection(client?: PoolClient) {
       FROM test_code_version v
       JOIN test_code t ON t.test_code_id = v.test_code_id
       LEFT JOIN observation_semantic os ON os.test_code_version_id = v.test_code_version_id
+      WHERE v.lifecycle_status <> 'WITHDRAWN'
     `);
 
     for (const r of rows.rows) {

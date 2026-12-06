@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
 import { SpecimenTube } from "@/components/SpecimenTube";
+import { RoleSwitcher } from "@/components/RoleSwitcher";
+import { currentUser } from "@/lib/users";
 
 export const metadata: Metadata = {
   title: "Test Code Master",
@@ -10,11 +12,14 @@ export const metadata: Metadata = {
 
 const NAV = [
   { href: "/", label: "Ask the catalog" },
+  { href: "/queue", label: "Work queue" },
   { href: "/catalog", label: "Browse catalog" },
   { href: "/requests", label: "Request log" },
+  { href: "/assumptions", label: "Assumptions for SMEs" },
 ];
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const user = await currentUser();
   return (
     <html lang="en">
       <body className="min-h-screen">
@@ -38,7 +43,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </Link>
               ))}
             </nav>
-            <div className="mt-auto text-xs leading-relaxed text-muted">
+            <div className="mt-8"><RoleSwitcher user={user} /></div>
+            <div className="mt-auto pt-6 text-xs leading-relaxed text-muted">
               MVP build. All catalog data is synthetic; public LOINC / CDISC / UCUM codes are used for realism only.
             </div>
           </aside>

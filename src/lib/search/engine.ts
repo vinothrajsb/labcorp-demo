@@ -293,9 +293,9 @@ export function recommend(cands: Candidate[], p: ParsedRequest): { rec: Recommen
       testType: p.testType ?? "ANALYTE",
       nextSteps: [
         "Confirm analyte, specimen and result type with the requester",
-        "Standards enrichment: propose LOINC / CDISC / UCUM mappings (Phase 2 tool: lookup_standard)",
-        "Run deterministic validation (PASS / WARNING / BLOCKER)",
-        "Create DRAFT version and route for SME / QA review",
+        "Start a draft: the definition is pre-filled and lookup_standard proposes LOINC / CDISC codes",
+        "Accept or correct the proposed mappings, set the unit and resolve validation blockers",
+        "Submit for SME review, then QA approval and publication",
       ],
     };
   };

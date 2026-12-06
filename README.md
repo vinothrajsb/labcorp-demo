@@ -1,5 +1,7 @@
 # Test Code Master MVP: Global Test Catalog
 
+**Live demo:** https://labcorp-test-code-master.onrender.com (free tier: the first load after idle takes about a minute)
+
 Phase 1 ("search-first") MVP of the Test Code Master for the Central Lab modernization. A user describes a laboratory test in plain English. The system:
 
 1. reads the request
@@ -53,6 +55,26 @@ LLM_DAILY_TOKEN_CAP=300000        # app-side cap; on top of the OpenAI project h
 
 Also set a **hard spend limit on the OpenAI project**: Project settings → Limits → Spend → enforce hard limit. When either cap trips, the app keeps working on rules only.
 
+## Phase 2: draft, review, publish, version, retire
+
+The full Test Code lifecycle runs in the app. Switch roles in the sidebar (Requester, Scientific SME, QA); there is no real login in the MVP (A-28).
+
+| Step | Who | What happens |
+|---|---|---|
+| Start a draft | Requester | From an Ask result. **No match** gives a pre-filled draft. **Duplicate warning** needs a written justification (A-22). For an existing code, use **Start a new version**. |
+| Enrich standards | Requester | `lookup_standard` proposes LOINC / CDISC codes with a match % and reasons. Proposed mappings must be accepted (A-23). |
+| Validate | System | PASS / WARNING / BLOCKER, live in the editor. Blockers stop submission. |
+| Submit | Requester | The system decides whether the change is material, from the analyte, specimen, scale, unit, formula, LOINC and components (A-15). It sets the version number: major for material, minor otherwise (A-16). It also routes the draft: SME review, or straight to QA for non-material changes (A-14). |
+| Scientific review | SME | Approve, or request changes. The author can't review their own work (A-17). |
+| QA approval | QA | Set the effective date and sign. The version is published as immutable and the previous version becomes superseded (A-18, A-19). |
+| Retire | QA | Shows impact first: studies, assays, kits, panels and calculations. Requires a reason and signature; an optional replacement redirects search (A-12, A-20). |
+
+Every step writes approvals and audit events, and the database refuses edits to published content.
+
+```bash
+npm run test:lifecycle   # scripted end-to-end run of the whole lifecycle (on a fresh seed)
+```
+
 ## What's in the box
 
 | Area | Where |
@@ -69,7 +91,9 @@ Also set a **hard spend limit on the OpenAI project**: Project settings → Limi
 | REST API | `src/app/api/**` |
 | UI: Ask, Browse catalog, Test Code detail, Request log | `src/app/**`, `src/components/**` |
 | Search evaluation set | `src/data/searchEval.ts`, `scripts/eval.ts` |
-| Assumptions and open questions | `ASSUMPTIONS_AND_VALIDATION.md` |
+| Draft service + `create_draft` / `lookup_standard` tools | `src/lib/drafts.ts`, `src/lib/standards.ts` |
+| Review / publish / retire workflow | `src/lib/workflow.ts`, `db/migrations/003_phase2_workflow.sql` |
+| Assumptions for SMEs (28, shown in the app) | `src/data/assumptions.ts`, `ASSUMPTIONS_AND_VALIDATION.md` |
 
 ## Architecture
 

@@ -1,6 +1,8 @@
 export function StatusPill({ lifecycle, availability, version }: { lifecycle: string; availability: string; version?: string }) {
   let tone = "var(--color-reuse)", label = "Active";
-  if (lifecycle === "DRAFT") { tone = "var(--color-create)"; label = "Draft"; }
+  if (["DRAFT", "CHANGES_REQUESTED"].includes(lifecycle)) { tone = "var(--color-create)"; label = "Draft"; }
+  else if (["IN_SME_REVIEW", "IN_QA_REVIEW"].includes(lifecycle)) { tone = "var(--color-teal)"; label = "In review"; }
+  else if (lifecycle === "WITHDRAWN") { tone = "var(--color-muted)"; label = "Withdrawn"; }
   else if (lifecycle === "SUPERSEDED") { tone = "var(--color-muted)"; label = "Superseded"; }
   else if (lifecycle === "RETIRED" || availability === "INACTIVE") { tone = "var(--color-block)"; label = "Retired"; }
   else if (availability === "NOT_AVAILABLE_FOR_NEW_USE") { tone = "var(--color-warn)"; label = "Existing studies only"; }

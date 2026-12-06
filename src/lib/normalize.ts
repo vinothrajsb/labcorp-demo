@@ -10,6 +10,7 @@ export function normalizeText(s: string): string {
     .replace(/\bw\/\s*/g, "with ")
     .replace(/\bw\s+(?=diff)/g, "with ")
     .replace(/[^a-z0-9+%./\s-]/g, " ")
+    .replace(/\.(?=\s|$)/g, " ")
     .replace(/[-/]/g, " ")
     .replace(/\s+/g, " ")
     .trim();

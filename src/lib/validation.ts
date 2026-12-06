@@ -1,13 +1,16 @@
 // Tool: validate_test_code - deterministic validation (spec TCM-P06). No LLM.
 import { q } from "./db";
+import { getSettings } from "./settings";
+import { isKnownUcum } from "./standards";
 
 export type CheckStatus = "PASS" | "WARNING" | "BLOCKER";
 export type Check = { group: string; check: string; status: CheckStatus; detail: string };
 export type ValidationReport = { versionId: string; code: string; version: string; overall: CheckStatus; checks: Check[] };
 
-const MAX_PANEL_DEPTH = 3;
-
-export async function validateVersion(versionId: string): Promise<ValidationReport> {
+/** mode "draft": guidance while editing. mode "publish": the gate used at submit and QA approval. */
+export async function validateVersion(versionId: string, mode: "draft" | "publish" = "draft"): Promise<ValidationReport> {
+  const settings = await getSettings();
+  const MAX_PANEL_DEPTH = settings.max_panel_depth;
   const [v] = await q(`SELECT v.*, t.canonical_code, t.canonical_name, t.short_name, t.test_type, t.orderability
     FROM test_code_version v JOIN test_code t USING (test_code_id) WHERE v.test_code_version_id = $1`, [versionId]);
   if (!v) throw new Error("version not found");
@@ -22,6 +25,7 @@ export async function validateVersion(versionId: string): Promise<ValidationRepo
 
   // ---------------- Completeness ----------------
   const missing = ["canonical_code", "canonical_name", "short_name"].filter((f) => !v[f]);
+  if (!/^[A-Z0-9][A-Z0-9_]{2,39}$/.test(v.canonical_code)) add("Completeness", "Canonical code format", "BLOCKER", "Use 3-40 upper-case letters, digits or _");
   add("Completeness", "Required identity fields", missing.length ? "BLOCKER" : "PASS", missing.length ? `Missing: ${missing.join(", ")}` : "Code, name and short name present");
   add("Completeness", "Observation semantics", sem?.component_display && sem?.system_code && sem?.scale_code ? "PASS" : "BLOCKER",
     sem ? `${sem.component_display} | ${sem.system_code} | ${sem.scale_code}` : "No observation semantics defined");
@@ -31,7 +35,10 @@ export async function validateVersion(versionId: string): Promise<ValidationRepo
     else {
       add("Completeness", "Result definition", "PASS", `${rd[0].result_data_type} / ${rd[0].result_scale}`);
       if (rd[0].result_data_type === "QUANTITY" && !rd[0].default_unit_code) add("Completeness", "Required units", "BLOCKER", "Quantitative result has no default unit");
-      else if (rd[0].result_data_type === "QUANTITY") add("Completeness", "Required units", "PASS", `Default unit ${rd[0].default_unit_display} (UCUM ${rd[0].default_unit_code})`);
+      else if (rd[0].result_data_type === "QUANTITY") {
+        const known = await isKnownUcum(rd[0].default_unit_code);
+        add("Completeness", "Required units", known ? "PASS" : "WARNING", `Default unit ${rd[0].default_unit_display} (UCUM ${rd[0].default_unit_code})${known ? "" : " - not in the UCUM reference list, check the code"}`);
+      }
       if (rd[0].result_data_type === "CODED" && !rd[0].coded_value_set_id) add("Completeness", "Coded value set", "BLOCKER", "Coded result without value set");
     }
   }
@@ -52,17 +59,20 @@ export async function validateVersion(versionId: string): Promise<ValidationRepo
   const primary = loincs.find((m) => m.is_primary);
   const exemption = maps.find((m) => m.exemption_reason);
   if (!primary) {
-    const isOrderableAnalyte = v.test_type !== "PANEL" && v.orderability !== "RESULT_ONLY";
+    const isOrderableAnalyte = settings.require_loinc_for_orderable_analyte && v.test_type !== "PANEL" && v.orderability !== "RESULT_ONLY";
     add("Standards", "LOINC mapping", exemption ? "WARNING" : isOrderableAnalyte ? "BLOCKER" : "WARNING",
       exemption ? `Exemption: ${exemption.exemption_reason}` : `No LOINC mapping${isOrderableAnalyte ? " - required for orderable analytes" : ""} and no documented exemption`);
   } else {
     add("Standards", "LOINC mapping", ["APPROVED", "VALIDATED"].includes(primary.mapping_status) ? "PASS" : "WARNING",
       `${primary.code} ${primary.display} (${primary.mapping_status.toLowerCase()}, LOINC ${primary.standard_version ?? "?"})`);
   }
+  const proposed = maps.filter((m) => m.mapping_status === "PROPOSED");
+  if (proposed.length) add("Standards", "Suggested mappings accepted", mode === "publish" ? "BLOCKER" : "WARNING",
+    `${proposed.map((m) => `${m.standard_system} ${m.code}`).join(", ")} still only proposed - accept or remove (A-23)`);
   const distinct = [...new Set(loincs.map((m) => m.code))];
   if (distinct.length > 1) add("Standards", "Conflicting LOINC mappings", "BLOCKER", `Multiple RESULT LOINC codes: ${distinct.join(", ")} - verify component/system agree with the Test Code semantics`);
   const cdisc = maps.find((m) => m.standard_system === "CDISC_LBTESTCD");
-  if (v.test_type !== "PANEL") add("Standards", "CDISC LBTESTCD", cdisc ? (cdisc.mapping_status === "APPROVED" ? "PASS" : "WARNING") : "WARNING", cdisc ? `${cdisc.code} (${cdisc.mapping_status.toLowerCase()})` : "No CDISC SDTM LB mapping (needed for study submissions)");
+  if (v.test_type !== "PANEL") add("Standards", "CDISC LBTESTCD", cdisc ? (["APPROVED", "VALIDATED"].includes(cdisc.mapping_status) ? "PASS" : "WARNING") : "WARNING", cdisc ? `${cdisc.code} (${cdisc.mapping_status.toLowerCase()})` : "No CDISC SDTM LB mapping (needed for study submissions)");
 
   // ---------------- Catalog integrity ----------------
   if (sem) {
@@ -118,7 +128,7 @@ export async function validateVersion(versionId: string): Promise<ValidationRepo
     const ap = await q(`SELECT approval_role FROM approval WHERE test_code_version_id=$1 AND action IN ('APPROVED','BYPASSED')`, [versionId]);
     add("Lifecycle", "QA approval recorded", ap.some((a) => a.approval_role === "QA") ? "PASS" : "BLOCKER", ap.length ? ap.map((a) => a.approval_role).join(" + ") : "No approval record");
   }
-  if (v.availability_status !== "ACTIVE") add("Lifecycle", "Available for new use", "WARNING", `Availability: ${v.availability_status.replaceAll("_", " ").toLowerCase()}`);
+  if (v.availability_status !== "ACTIVE" && ["PUBLISHED", "RETIRED"].includes(v.lifecycle_status)) add("Lifecycle", "Available for new use", "WARNING", `Availability: ${v.availability_status.replaceAll("_", " ").toLowerCase()}`);
 
   const overall: CheckStatus = checks.some((c) => c.status === "BLOCKER") ? "BLOCKER" : checks.some((c) => c.status === "WARNING") ? "WARNING" : "PASS";
   return { versionId, code: v.canonical_code, version: v.version_number, overall, checks };

@@ -1,9 +1,8 @@
-// Usage: npm run db:migrate            -> apply schema to an empty database
-//        npm run db:reset              -> drop everything and re-apply (dev only)
+// Usage: npm run db:migrate   -> apply pending migrations (tracked in schema_migrations)
+//        npm run db:reset     -> drop everything and re-apply all (dev only)
 import "dotenv/config";
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
 import { pool } from "../src/lib/db";
+import { applyMigrations } from "../src/lib/migrations";
 
 async function main() {
   const reset = process.argv.includes("--reset");
@@ -13,11 +12,8 @@ async function main() {
       await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
       console.log("Dropped public schema");
     }
-    const dir = path.join(process.cwd(), "db", "migrations");
-    for (const f of readdirSync(dir).filter((x) => x.endsWith(".sql")).sort()) {
-      await client.query(readFileSync(path.join(dir, f), "utf8"));
-      console.log(`Applied ${f}`);
-    }
+    const applied = await applyMigrations(client);
+    console.log(applied.length ? `Applied ${applied.join(", ")}` : "No pending migrations");
   } finally {
     client.release();
     await pool.end();
